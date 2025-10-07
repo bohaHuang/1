@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<title>玩偶商城 - 可用版</title>
+<style>
+body { font-family: Arial, sans-serif; margin:0; padding:0; background:#f5f5f5; }
+header { background:#007BFF; color:#fff; padding:12px; display:flex; justify-content:space-between; align-items:center; }
+header h2 { margin:0; }
+nav a { color:#fff; margin-left:12px; text-decoration:none; cursor:pointer; }
+main { padding:16px; }
+.product-card { border:1px solid #ddd; padding:12px; border-radius:8px; margin:8px; display:inline-block; width:180px; vertical-align:top; background:#fff; }
+.product-card img { width:100%; height:120px; object-fit:cover; }
+.btn { padding:6px 12px; margin-top:6px; cursor:pointer; border:none; border-radius:4px; }
+.btn-primary { background:#007BFF; color:#fff; }
+.btn-danger { background:#dc3545; color:#fff; }
+table { border-collapse: collapse; width:100%; background:#fff; }
+table, th, td { border:1px solid #ccc; }
+th, td { padding:8px; text-align:left; }
+input[type="number"] { width:60px; }
+.hidden { display:none; }
+</style>
+</head>
+<body>
+
+<header>
+  <h2>玩偶商城</h2>
+  <nav>
+    <a onclick="showPage('home')">首頁</a>
+    <a onclick="showPage('cart')">購物車(<span id="cart-count">0</span>)</a>
+    <a onclick="showPage('admin')">後台管理</a>
+  </nav>
+</header>
+
+<main>
+  <div id="page-home"></div>
+  <div id="page-product" class="hidden"></div>
+  <div id="page-cart" class="hidden"></div>
+  <div id="page-checkout" class="hidden"></div>
+  <div id="page-admin" class="hidden"></div>
+</main>
+
+<script>
+// 模擬商品資料
+let products = [
+  {id:1,name:'鋼鐵人公仔',price:1500,stock:10,image:'https://via.placeholder.com/150'},
+  {id:2,name:'蜘蛛人公仔',price:1200,stock:8,image:'https://via.placeholder.com/150'},
+  {id:3,name:'蝙蝠俠公仔',price:1000,stock:5,image:'https://via.placeholder.com/150'}
+];
+
+let cart = [];
+let orders = [];
+let selectedProduct = null;
+
+// 切換頁面
+function showPage(page){
+  ['home','product','cart','checkout','admin'].forEach(p=>{
+    document.getElementById('page-'+p).className = (p===page?'':'hidden');
+  });
+  if(page==='home') renderHome();
+  if(page==='cart') renderCart();
+  if(page==='checkout') renderCheckout();
+  if(page==='admin') renderAdmin();
+}
+
+// 更新購物車數量
+function updateCartCount(){
+  document.getElementById('cart-count').textContent = cart.reduce((sum,i)=>sum+i.qty,0);
+}
+
+// 首頁
+function renderHome(){
+  const div = document.getElementById('page-home');
+  div.innerHTML = '<h3>商品列表</h3>';
+  products.forEach(p=>{
+    const card = document.createElement('div');
+    card.className='product-card';
+    card.innerHTML = `
+      <img src="${p.image}" />
+      <h4>${p.name}</h4>
+      <p>價格: NT$ ${p.price}</p>
+      <p>庫存: ${p.stock}</p>
+      <button class="btn btn-primary" onclick="viewProduct(${p.id})">查看商品</button>
+      <button class="btn btn-primary" onclick="addToCart(${p.id})">加入購物車</button>
+    `;
+    div.appendChild(card);
+  });
+}
+
+// 查看商品
+function viewProduct(id){
+  selectedProduct = products.find(p=>p.id===id);
+  const div = document.getElementById('page-product');
+  div.innerHTML = `
+    <h3>${selectedProduct.name}</h3>
+    <img src="${selectedProduct.image}" style="width:200px;height:200px;object-fit:cover;" />
+    <p>價格: NT$ ${selectedProduct.price}</p>
+    <p>庫存: ${selectedProduct.stock}</p>
+    <button class="btn btn-primary" onclick="addToCart(${selectedProduct.id})">加入購物車</button>
+    <button class="btn" onclick="showPage('home')">返回首頁</button>
+  `;
+  showPage('product');
+}
+
+// 加入購物車
+function addToCart(id){
+  const p = products.find(x=>x.id===id);
+  if(p.stock<=0) return alert('庫存不足');
+  const exist = cart.find(i=>i.product.id===id);
+  if(exist) exist.qty+=1;
+  else cart.push({product:p, qty:1});
+  updateCartCount();
+  alert(`${p.name} 已加入購物車`);
+}
+
+// 購物車頁
+function renderCart(){
+  const div = document.getElementById('page-cart');
+  if(cart.length===0){
+    div.innerHTML = '<h3>購物車</h3><p>購物車空空如也</p><button class="btn" onclick="showPage(\'home\')">返回首頁</button>';
+    updateCartCount();
+    return;
+  }
+  let html = '<h3>購物車</h3><table><tr><th>商品</th><th>價格</th><th>數量</th><th>操作</th></tr>';
+  cart.forEach(i=>{
+    html+=`<tr>
+      <td>${i.product.name}</td>
+      <td>NT$ ${i.product.price}</td>
+      <td>${i.qty}</td>
+      <td>
+        <button onclick="updateQty(${i.product.id},${i.qty-1})">-</button>
+        <button onclick="updateQty(${i.product.id},${i.qty+1})">+</button>
+        <button class="btn-danger" onclick="removeItem(${i.product.id})">移除</button>
+      </td>
+    </tr>`;
+  });
+  html+='</table>';
+  html+=`<p>小計: NT$ ${cart.reduce((sum,i)=>sum+i.qty*i.product.price,0)}</p>`;
+  html+=`<button class="btn btn-primary" onclick="showPage('checkout')">結帳</button>`;
+  div.innerHTML = html;
+  updateCartCount();
+}
+
+function updateQty(id, qty){
+  if(qty<=0) return;
+  cart = cart.map(i=>i.product.id===id?{...i, qty}:i);
+  renderCart();
+}
+
+function removeItem(id){
+  cart = cart.filter(i=>i.product.id!==id);
+  renderCart();
+}
+
+// 結帳頁
+function renderCheckout(){
+  const div = document.getElementById('page-checkout');
+  div.innerHTML = `
+    <h3>結帳</h3>
+    <label>姓名: <input id="input-name" /></label><br><br>
+    <label>地址: <input id="input-address" /></label><br><br>
+    <button class="btn btn-primary" onclick="placeOrder()">模擬下單</button>
+    <button class="btn" onclick="showPage('cart')">返回購物車</button>
+  `;
+}
+
+// 模擬下單
+function placeOrder(){
+  const name = document.getElementById('input-name').value;
+  const address = document.getElementById('input-address').value;
+  if(!name||!address) return alert('請填寫姓名與地址');
+  const orderId = orders.length+1;
+  orders.push({id:orderId, customer:name, address, items: [...cart], total: cart.reduce((sum,i)=>sum+i.qty*i.product.price,0), createdAt: new Date().toLocaleString()});
+  cart=[];
+  updateCartCount();
+  alert('下單成功! 訂單ID:'+orderId);
+  showPage('home');
+}
+
+// 後台管理
+function renderAdmin(){
+  const div = document.getElementById('page-admin');
+  let html='<h3>後台管理</h3>';
+
+  // 商品管理
+  html+='<h4>商品庫存管理</h4><table><tr><th>ID</th><th>名稱</th><th>價格</th><th>庫存</th><th>操作</th></tr>';
+  products.forEach(p=>{
+    html+=`<tr>
+      <td>${p.id}</td>
+      <td>${p.name}</td>
+      <td>${p.price}</td>
+      <td><input type="number" id="stock-${p.id}" value="${p.stock}" style="width:60px;"></td>
+      <td><button onclick="updateStock(${p.id})">更新庫存</button></td>
+    </tr>`;
+  });
+  html+='</table>';
+
+  // 訂單管理
+  html+='<h4>訂單列表</h4>';
+  if(orders.length===0) html+='<p>尚無訂單</p>';
+  orders.forEach(o=>{
+    html+=`<div style="border:1px solid #ccc;padding:6px;margin:6px 0;">
+      <p>訂單ID:${o.id} | 顧客:${o.customer} | 總額:NT$ ${o.total} | 下單時間:${o.createdAt}</p>
+      <ul>${o.items.map(i=>`<li>${i.product.name} x ${i.qty}</li>`).join('')}</ul>
+    </div>`;
+  });
+
+  div.innerHTML = html;
+}
+
+function updateStock(id){
+  const stock = Number(document.getElementById('stock-'+id).value);
+  const p = products.find(p=>p.id===id);
+  if(p) p.stock = stock;
+  alert('庫存更新成功');
+  renderAdmin();
+}
+
+// 初始化
+renderHome();
+updateCartCount();
+</script>
+
+</body>
+</html>
